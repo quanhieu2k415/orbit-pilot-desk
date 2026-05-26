@@ -194,7 +194,7 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
         abortRef.current = null;
       }
     },
-    [chats, currentId, isStreaming],
+    [chats, currentId, isStreaming, memories, addMany],
   );
 
   const value = useMemo<ChatStoreValue>(
