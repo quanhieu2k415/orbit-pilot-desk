@@ -1,13 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Menu } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { mock } from "@/lib/mock";
 import { useWeather } from "@/hooks/useWeather";
 
-export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
+const UNIT_KEY = "bevel.weather.unit.v1";
+
+export function Topbar({
+  onToggleRight,
+  onToggleLeft,
+}: {
+  onToggleRight?: () => void;
+  onToggleLeft?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const weather = useWeather();
+  const [unit, setUnit] = useState<"C" | "F">("C");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(UNIT_KEY);
+      if (saved === "C" || saved === "F") setUnit(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -20,9 +38,37 @@ export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  function toggleUnit() {
+    setUnit((u) => {
+      const next = u === "C" ? "F" : "C";
+      try {
+        window.localStorage.setItem(UNIT_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
+
+  const tempDisplay =
+    weather.temp_c === null
+      ? "--°"
+      : unit === "C"
+        ? `${weather.temp_c}°C`
+        : `${Math.round((weather.temp_c * 9) / 5 + 32)}°F`;
+
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
-      <div className="flex flex-1 items-center gap-3">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-3 md:px-4">
+      <div className="flex flex-1 items-center gap-2">
+        {onToggleLeft && (
+          <button
+            onClick={onToggleLeft}
+            aria-label="Mở sidebar"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -34,24 +80,24 @@ export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
         </button>
       </div>
 
-      <div className="hidden flex-1 justify-center text-center text-[13px] text-muted-foreground md:flex">
+      <div className="hidden flex-1 justify-center text-center text-[13px] text-muted-foreground lg:flex">
         Chào {mock.user.name} · {mock.greeting_time} · {mock.greeting_date}
       </div>
 
-      <div className="flex flex-1 items-center justify-end gap-3">
-        <div
-          className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground"
+      <div className="flex flex-1 items-center justify-end gap-2 md:gap-3">
+        <button
+          type="button"
+          onClick={toggleUnit}
+          className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground transition hover:bg-card-hover hover:text-foreground"
           title={
             weather.updatedAt
-              ? `${weather.label} · cập nhật ${new Date(weather.updatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+              ? `${weather.label} · TP.HCM · cập nhật ${new Date(weather.updatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · Click để đổi °C/°F`
               : "Đang tải thời tiết..."
           }
         >
           <span>{weather.icon}</span>
-          <span className="font-mono tabular-nums">
-            {weather.temp_c !== null ? `${weather.temp_c}°C` : "--°"}
-          </span>
-        </div>
+          <span className="font-mono tabular-nums">{tempDisplay}</span>
+        </button>
         {onToggleRight && (
           <button
             type="button"
@@ -62,7 +108,7 @@ export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
             <span className="font-mono tabular-nums">{mock.recovery_score}</span>
           </button>
         )}
-        <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-[13px] font-medium text-foreground">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card text-[13px] font-medium text-foreground">
           {mock.user.name[0]}
         </div>
       </div>

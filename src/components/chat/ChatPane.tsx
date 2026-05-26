@@ -1,46 +1,129 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown } from "lucide-react";
 import { Message } from "./Message";
-import { ChatInput } from "./ChatInput";
+import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { useChatStore } from "@/lib/chat-store";
 import { mock } from "@/lib/mock";
 
 export function ChatPane() {
-  const { current, streamingIndex, isStreaming, sendMessage } = useChatStore();
+  const { current, streamingIndex, isStreaming, sendMessage, stop, regenerate } = useChatStore();
   const messages = current.messages;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<ChatInputHandle>(null);
+  const [atBottom, setAtBottom] = useState(true);
 
+  // Auto-scroll only when user is already near bottom
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, current.id]);
+    const el = scrollRef.current;
+    if (!el) return;
+    if (atBottom) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages, current.id, atBottom]);
+
+  // Reset scroll on chat switch
+  useEffect(() => {
+    setAtBottom(true);
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    inputRef.current?.focus();
+  }, [current.id]);
+
+  function onScroll(e: React.UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setAtBottom(dist < 80);
+  }
+
+  function scrollToBottom() {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setAtBottom(true);
+  }
+
+  // Global shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key === "/") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const isEmpty = messages.length === 0;
+  const lastAssistantIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "assistant") return i;
+    }
+    return -1;
+  })();
 
   return (
-    <main className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      <div ref={scrollRef} className="bp-scroll flex-1 overflow-y-auto">
+    <main className="relative flex h-full min-w-0 flex-1 flex-col bg-background">
+      <div ref={scrollRef} onScroll={onScroll} className="bp-scroll flex-1 overflow-y-auto">
         {isEmpty ? (
           <WelcomeState onPick={(s) => void sendMessage(s)} />
         ) : (
-          <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-6 py-6">
+          <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-4 py-6 md:px-6">
             {messages.map((m, i) => (
-              <Message key={`${current.id}-${i}`} message={m} stream={i === streamingIndex} />
+              <Message
+                key={`${current.id}-${i}`}
+                message={m}
+                stream={i === streamingIndex}
+                isLastAssistant={i === lastAssistantIdx && !isStreaming}
+                onRegenerate={regenerate}
+              />
             ))}
           </div>
         )}
       </div>
-      <ChatInput onSend={(t) => void sendMessage(t)} disabled={isStreaming} />
+
+      {!atBottom && !isEmpty && (
+        <button
+          onClick={scrollToBottom}
+          aria-label="Cuộn xuống cuối"
+          className="absolute bottom-28 left-1/2 z-10 grid h-8 w-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-lg transition hover:bg-card-hover hover:text-foreground"
+        >
+          <ArrowDown className="h-4 w-4" />
+        </button>
+      )}
+
+      <ChatInput
+        ref={inputRef}
+        onSend={(t) => void sendMessage(t)}
+        onStop={stop}
+        disabled={isStreaming}
+        isStreaming={isStreaming}
+      />
     </main>
   );
 }
 
 function WelcomeState({ onPick }: { onPick: (s: string) => void }) {
+  // Dynamic suggestions based on recovery state
+  const dynamic = (() => {
+    const base = [...mock.suggestions];
+    if (mock.recovery_state === "optimal") {
+      base.unshift("Tận dụng recovery cao hôm nay thế nào?");
+    } else if (mock.recovery_state === "strain") {
+      base.unshift("Tôi nên nghỉ ngơi ra sao hôm nay?");
+    } else {
+      base.unshift("Có nên train nặng hôm nay không?");
+    }
+    return Array.from(new Set(base)).slice(0, 6);
+  })();
+
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <div className="text-[24px] font-normal text-foreground">
-        Hôm nay tôi giúp gì được cho bạn?
+      <div className="text-[24px] font-normal text-foreground">Hôm nay tôi giúp gì được cho bạn?</div>
+      <div className="mt-2 text-[12px] text-tertiary">
+        Recovery <span className="font-mono text-foreground">{mock.recovery_score}</span> ·{" "}
+        {mock.recovery_state === "optimal" ? "tối ưu" : mock.recovery_state === "strain" ? "đang căng" : "thận trọng"}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {mock.suggestions.map((s) => (
+        {dynamic.map((s) => (
           <button
             key={s}
             onClick={() => onPick(s)}
