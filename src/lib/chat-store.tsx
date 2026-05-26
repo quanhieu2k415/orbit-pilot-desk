@@ -1,0 +1,186 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { mock, type ChatMessage, type ChatHistoryItem } from "@/lib/mock";
+
+interface Chat {
+  id: string;
+  title: string;
+  timestamp: string;
+  preview: string;
+  messages: ChatMessage[];
+}
+
+interface ChatStoreValue {
+  chats: Chat[];
+  currentId: string;
+  current: Chat;
+  streamingIndex: number | null;
+  isStreaming: boolean;
+  newChat: () => void;
+  switchChat: (id: string) => void;
+  sendMessage: (text: string) => Promise<void>;
+}
+
+const ChatStoreCtx = createContext<ChatStoreValue | null>(null);
+
+function makeId() {
+  return `c_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function deriveTitle(text: string) {
+  const t = text.trim().replace(/\s+/g, " ");
+  return t.length > 40 ? t.slice(0, 40) + "…" : t || "Cuộc trò chuyện mới";
+}
+
+const seedChats: Chat[] = mock.chat_history.map((h: ChatHistoryItem) => ({
+  ...h,
+  messages: h.id === mock.current_chat_id ? mock.current_chat_messages : [],
+}));
+
+export function ChatStoreProvider({ children }: { children: ReactNode }) {
+  const [chats, setChats] = useState<Chat[]>(seedChats);
+  const [currentId, setCurrentId] = useState<string>(mock.current_chat_id);
+  const [streamingIndex, setStreamingIndex] = useState<number | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const current = chats.find((c) => c.id === currentId) ?? chats[0];
+
+  const newChat = useCallback(() => {
+    const id = makeId();
+    const fresh: Chat = {
+      id,
+      title: "Cuộc trò chuyện mới",
+      timestamp: new Date().toISOString(),
+      preview: "",
+      messages: [],
+    };
+    setChats((cs) => [fresh, ...cs]);
+    setCurrentId(id);
+    setStreamingIndex(null);
+  }, []);
+
+  const switchChat = useCallback((id: string) => {
+    abortRef.current?.abort();
+    setCurrentId(id);
+    setStreamingIndex(null);
+    setIsStreaming(false);
+  }, []);
+
+  const sendMessage = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || isStreaming) return;
+
+      const targetId = currentId;
+      const userMsg: ChatMessage = { role: "user", content: trimmed };
+
+      // Append user message + empty assistant placeholder
+      let assistantIdx = 0;
+      setChats((cs) =>
+        cs.map((c) => {
+          if (c.id !== targetId) return c;
+          const nextMessages = [...c.messages, userMsg, { role: "assistant" as const, content: "" }];
+          assistantIdx = nextMessages.length - 1;
+          const isFirst = c.messages.length === 0;
+          return {
+            ...c,
+            title: isFirst ? deriveTitle(trimmed) : c.title,
+            timestamp: new Date().toISOString(),
+            preview: trimmed.slice(0, 60),
+            messages: nextMessages,
+          };
+        }),
+      );
+      setStreamingIndex(assistantIdx);
+      setIsStreaming(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        // Build history (without the empty placeholder)
+        const targetChat = chats.find((c) => c.id === targetId);
+        const history = (targetChat?.messages ?? []).concat(userMsg);
+
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: history }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          const errText = await res.text().catch(() => "");
+          const friendly =
+            res.status === 429
+              ? "Quá nhiều yêu cầu — vui lòng thử lại sau một lát."
+              : res.status === 402
+                ? "AI gateway đã hết credit. Hãy nạp thêm trong Settings → Workspace → Usage."
+                : `Lỗi: ${res.status} ${errText || ""}`;
+          setChats((cs) =>
+            cs.map((c) =>
+              c.id === targetId
+                ? {
+                    ...c,
+                    messages: c.messages.map((m, i) => (i === assistantIdx ? { ...m, content: friendly } : m)),
+                  }
+                : c,
+            ),
+          );
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let acc = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          acc += decoder.decode(value, { stream: true });
+          setChats((cs) =>
+            cs.map((c) =>
+              c.id === targetId
+                ? {
+                    ...c,
+                    messages: c.messages.map((m, i) => (i === assistantIdx ? { ...m, content: acc } : m)),
+                  }
+                : c,
+            ),
+          );
+        }
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        setChats((cs) =>
+          cs.map((c) =>
+            c.id === targetId
+              ? {
+                  ...c,
+                  messages: c.messages.map((m, i) =>
+                    i === assistantIdx ? { ...m, content: "Lỗi kết nối. Vui lòng thử lại." } : m,
+                  ),
+                }
+              : c,
+          ),
+        );
+      } finally {
+        setIsStreaming(false);
+        setStreamingIndex(null);
+        abortRef.current = null;
+      }
+    },
+    [chats, currentId, isStreaming],
+  );
+
+  const value = useMemo<ChatStoreValue>(
+    () => ({ chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage }),
+    [chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage],
+  );
+
+  return <ChatStoreCtx.Provider value={value}>{children}</ChatStoreCtx.Provider>;
+}
+
+export function useChatStore() {
+  const ctx = useContext(ChatStoreCtx);
+  if (!ctx) throw new Error("useChatStore must be used inside ChatStoreProvider");
+  return ctx;
+}
