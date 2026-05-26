@@ -29,9 +29,10 @@ function AiMessage({ content, stream }: { content: string; stream: boolean }) {
     <div className="bp-fade-up group flex gap-3">
       <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-violet" aria-hidden />
       <div className="flex-1 min-w-0">
-        <div className="prose prose-invert max-w-none text-[14px] leading-[1.65] text-foreground prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:text-foreground prose-strong:font-semibold prose-code:rounded prose-code:bg-card prose-code:px-1 prose-code:py-0.5 prose-code:text-[12px] prose-code:before:content-none prose-code:after:content-none">
+        <div className="bp-md text-[14px] leading-[1.65] text-foreground">
           <ReactMarkdown>{shown}</ReactMarkdown>
         </div>
+
         {(!stream || done) && (
           <div className="mt-2 flex items-center gap-1 text-tertiary opacity-0 transition-opacity group-hover:opacity-100">
             <ActionBtn icon={<Copy className="h-3 w-3" />} label="Copy" />
