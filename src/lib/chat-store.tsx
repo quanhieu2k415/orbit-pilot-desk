@@ -40,12 +40,11 @@ function deriveTitle(text: string) {
   return t.length > 40 ? t.slice(0, 40) + "…" : t || "Cuộc trò chuyện mới";
 }
 
-const seedChats: Chat[] = mock.chat_history
-  .filter((h: ChatHistoryItem) => h.id === mock.current_chat_id)
-  .map((h: ChatHistoryItem) => ({
-    ...h,
-    messages: mock.current_chat_messages,
-  }));
+// Seed all visible chat history; only the "current" one has messages.
+const seedChats: Chat[] = mock.chat_history.map((h: ChatHistoryItem) => ({
+  ...h,
+  messages: h.id === mock.current_chat_id ? mock.current_chat_messages : [],
+}));
 
 function loadChats(): { chats: Chat[]; currentId: string } | null {
   if (typeof window === "undefined") return null;
