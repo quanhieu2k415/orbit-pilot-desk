@@ -33,10 +33,13 @@ function deriveTitle(text: string) {
   return t.length > 40 ? t.slice(0, 40) + "…" : t || "Cuộc trò chuyện mới";
 }
 
-const seedChats: Chat[] = mock.chat_history.map((h: ChatHistoryItem) => ({
-  ...h,
-  messages: h.id === mock.current_chat_id ? mock.current_chat_messages : [],
-}));
+// Only seed chats that actually have messages — empty placeholders feel broken when clicked.
+const seedChats: Chat[] = mock.chat_history
+  .filter((h: ChatHistoryItem) => h.id === mock.current_chat_id)
+  .map((h: ChatHistoryItem) => ({
+    ...h,
+    messages: mock.current_chat_messages,
+  }));
 
 export function ChatStoreProvider({ children }: { children: ReactNode }) {
   const { memories, addMany } = useMemoryStore();

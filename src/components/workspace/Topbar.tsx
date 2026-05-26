@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { mock } from "@/lib/mock";
+import { useWeather } from "@/hooks/useWeather";
 
 export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const weather = useWeather();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -37,9 +39,18 @@ export function Topbar({ onToggleRight }: { onToggleRight?: () => void }) {
       </div>
 
       <div className="flex flex-1 items-center justify-end gap-3">
-        <div className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground">
-          <span>{mock.weather.icon}</span>
-          <span className="font-mono tabular-nums">{mock.weather.temp_c}°C</span>
+        <div
+          className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground"
+          title={
+            weather.updatedAt
+              ? `${weather.label} · cập nhật ${new Date(weather.updatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+              : "Đang tải thời tiết..."
+          }
+        >
+          <span>{weather.icon}</span>
+          <span className="font-mono tabular-nums">
+            {weather.temp_c !== null ? `${weather.temp_c}°C` : "--°"}
+          </span>
         </div>
         {onToggleRight && (
           <button
