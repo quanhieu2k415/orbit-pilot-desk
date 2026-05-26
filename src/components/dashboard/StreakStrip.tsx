@@ -25,14 +25,14 @@ export function StreakStrip() {
 
   const today = parseISODate(mock.date);
 
-  // 7 columns: today on the LEFT, then yesterday, then 2 days ago, ...
+  // 7 columns: today = day 1 on the LEFT, then tomorrow, day after, ...
   const days = Array.from({ length: 7 }).map((_, i) => {
-    const { y, m, d } = shiftDate(today.y, today.m, today.d, -i);
+    const { y, m, d } = shiftDate(today.y, today.m, today.d, i);
     return {
       label: WEEKDAYS[weekdayIndex(y, m, d)],
       dateNum: d,
       isToday: i === 0,
-      // hit if within current streak window
+      // hit if within current streak window (today counts as day 1)
       hit: i < filled,
     };
   });
