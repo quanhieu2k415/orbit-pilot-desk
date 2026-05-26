@@ -1,29 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Message } from "./Message";
 import { ChatInput } from "./ChatInput";
-import { mock, type ChatMessage } from "@/lib/mock";
-
-const CANNED_REPLY =
-  "Đã ghi nhận. Đây là bản demo — sau khi kết nối backend (FastAPI + Anthropic), mình sẽ trả lời thực tế và streaming token-by-token.";
+import { useChatStore } from "@/lib/chat-store";
+import { mock } from "@/lib/mock";
 
 export function ChatPane() {
-  const [messages, setMessages] = useState<ChatMessage[]>(mock.current_chat_messages);
-  const [streamingIdx, setStreamingIdx] = useState<number | null>(null);
+  const { current, streamingIndex, isStreaming, sendMessage } = useChatStore();
+  const messages = current.messages;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages]);
-
-  function handleSend(text: string) {
-    const next: ChatMessage[] = [
-      ...messages,
-      { role: "user", content: text },
-      { role: "assistant", content: CANNED_REPLY },
-    ];
-    setMessages(next);
-    setStreamingIdx(next.length - 1);
-  }
+  }, [messages, current.id]);
 
   const isEmpty = messages.length === 0;
 
@@ -31,16 +19,16 @@ export function ChatPane() {
     <main className="flex h-full min-w-0 flex-1 flex-col bg-background">
       <div ref={scrollRef} className="bp-scroll flex-1 overflow-y-auto">
         {isEmpty ? (
-          <WelcomeState onPick={handleSend} />
+          <WelcomeState onPick={(s) => void sendMessage(s)} />
         ) : (
           <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-6 py-6">
             {messages.map((m, i) => (
-              <Message key={i} message={m} stream={i === streamingIdx} />
+              <Message key={`${current.id}-${i}`} message={m} stream={i === streamingIndex} />
             ))}
           </div>
         )}
       </div>
-      <ChatInput onSend={handleSend} />
+      <ChatInput onSend={(t) => void sendMessage(t)} disabled={isStreaming} />
     </main>
   );
 }
