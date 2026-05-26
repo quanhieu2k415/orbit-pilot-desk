@@ -74,6 +74,35 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
     setIsStreaming(false);
   }, []);
 
+  const deleteChat = useCallback(
+    (id: string) => {
+      abortRef.current?.abort();
+      setChats((cs) => {
+        const next = cs.filter((c) => c.id !== id);
+        if (id === currentId) {
+          const fallback = next[0]?.id ?? "";
+          if (!fallback) {
+            // Create a new empty chat if nothing left
+            const fresh: Chat = {
+              id: makeId(),
+              title: "Cuộc trò chuyện mới",
+              timestamp: new Date().toISOString(),
+              preview: "",
+              messages: [],
+            };
+            setCurrentId(fresh.id);
+            return [fresh];
+          }
+          setCurrentId(fallback);
+        }
+        return next;
+      });
+      setStreamingIndex(null);
+      setIsStreaming(false);
+    },
+    [currentId],
+  );
+
   const sendMessage = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
