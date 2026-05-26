@@ -231,8 +231,8 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<ChatStoreValue>(
-    () => ({ chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage }),
-    [chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage],
+    () => ({ chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, deleteChat, sendMessage }),
+    [chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, deleteChat, sendMessage],
   );
 
   return <ChatStoreCtx.Provider value={value}>{children}</ChatStoreCtx.Provider>;
