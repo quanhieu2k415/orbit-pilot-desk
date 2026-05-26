@@ -109,9 +109,31 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
         const res = await fetch("/api/public/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: history }),
+          body: JSON.stringify({
+            messages: history,
+            memories: memories.map((m) => ({ id: m.id, text: m.text })),
+            context: {
+              recovery_score: mock.recovery_score,
+              recovery_state: mock.recovery_state,
+              health: mock.health,
+              health_7day: mock.health_7day,
+              schedule: mock.schedule,
+              schedule_footer: mock.schedule_footer,
+            },
+          }),
           signal: controller.signal,
         });
+
+        const savedHeader = res.headers.get("X-Bevel-Memories-Added");
+        if (savedHeader) {
+          try {
+            const arr = JSON.parse(decodeURIComponent(savedHeader)) as string[];
+            if (Array.isArray(arr) && arr.length) addMany(arr);
+          } catch {
+            /* ignore */
+          }
+        }
+
 
         if (!res.ok || !res.body) {
           const errText = await res.text().catch(() => "");
