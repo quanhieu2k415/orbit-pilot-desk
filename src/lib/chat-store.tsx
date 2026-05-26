@@ -19,6 +19,7 @@ interface ChatStoreValue {
   isStreaming: boolean;
   newChat: () => void;
   switchChat: (id: string) => void;
+  deleteChat: (id: string) => void;
   sendMessage: (text: string) => Promise<void>;
 }
 
