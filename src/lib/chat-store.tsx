@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { mock, type ChatMessage, type ChatHistoryItem } from "@/lib/mock";
+import { useMemoryStore } from "@/lib/memory-store";
+
 
 interface Chat {
   id: string;
