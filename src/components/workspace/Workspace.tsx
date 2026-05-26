@@ -4,6 +4,8 @@ import { LeftSidebar } from "./LeftSidebar";
 import { ChatPane } from "@/components/chat/ChatPane";
 import { RightSidebar } from "@/components/dashboard/RightSidebar";
 import { ChatStoreProvider } from "@/lib/chat-store";
+import { MemoryStoreProvider } from "@/lib/memory-store";
+
 import { cn } from "@/lib/utils";
 
 function useViewport() {
@@ -23,7 +25,9 @@ export function Workspace() {
   const [rightOpen, setRightOpen] = useState(false);
 
   return (
-    <ChatStoreProvider>
+    <MemoryStoreProvider>
+      <ChatStoreProvider>
+
       <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
         <Topbar onToggleRight={rightFloating ? () => setRightOpen((v) => !v) : undefined} />
 
@@ -55,6 +59,8 @@ export function Workspace() {
           )}
         </div>
       </div>
-    </ChatStoreProvider>
+      </ChatStoreProvider>
+    </MemoryStoreProvider>
+
   );
 }

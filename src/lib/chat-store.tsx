@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { mock, type ChatMessage, type ChatHistoryItem } from "@/lib/mock";
+import { useMemoryStore } from "@/lib/memory-store";
+
 
 interface Chat {
   id: string;
@@ -37,6 +39,8 @@ const seedChats: Chat[] = mock.chat_history.map((h: ChatHistoryItem) => ({
 }));
 
 export function ChatStoreProvider({ children }: { children: ReactNode }) {
+  const { memories, addMany } = useMemoryStore();
+
   const [chats, setChats] = useState<Chat[]>(seedChats);
   const [currentId, setCurrentId] = useState<string>(mock.current_chat_id);
   const [streamingIndex, setStreamingIndex] = useState<number | null>(null);
@@ -105,9 +109,31 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
         const res = await fetch("/api/public/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: history }),
+          body: JSON.stringify({
+            messages: history,
+            memories: memories.map((m) => ({ id: m.id, text: m.text })),
+            context: {
+              recovery_score: mock.recovery_score,
+              recovery_state: mock.recovery_state,
+              health: mock.health,
+              health_7day: mock.health_7day,
+              schedule: mock.schedule,
+              schedule_footer: mock.schedule_footer,
+            },
+          }),
           signal: controller.signal,
         });
+
+        const savedHeader = res.headers.get("X-Bevel-Memories-Added");
+        if (savedHeader) {
+          try {
+            const arr = JSON.parse(decodeURIComponent(savedHeader)) as string[];
+            if (Array.isArray(arr) && arr.length) addMany(arr);
+          } catch {
+            /* ignore */
+          }
+        }
+
 
         if (!res.ok || !res.body) {
           const errText = await res.text().catch(() => "");
@@ -168,7 +194,7 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
         abortRef.current = null;
       }
     },
-    [chats, currentId, isStreaming],
+    [chats, currentId, isStreaming, memories, addMany],
   );
 
   const value = useMemo<ChatStoreValue>(
