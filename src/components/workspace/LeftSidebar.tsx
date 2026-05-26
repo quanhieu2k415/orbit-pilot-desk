@@ -364,7 +364,7 @@ interface ChatRowProps {
   now: number | null;
   renamingId: string | null;
   renameValue: string;
-  renameRef: React.RefObject<HTMLInputElement>;
+  renameRef: React.RefObject<HTMLInputElement | null>;
   onClick: () => void;
   onStartRename: () => void;
   onRenameChange: (v: string) => void;
