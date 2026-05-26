@@ -55,8 +55,8 @@ export const mock = {
     { start: "21:30", end: "22:00", title: "✓ Evening reflection", color: "#A78BFA", status: "future" },
   ] as ScheduleItem[],
   schedule_footer: "Deep work: 5h30 · Movement: 2h",
-  streak_days: 12,
-  streak_total: 14,
+ streak_days: 1,
+ streak_total: 7,
   chat_history: [
     { id: "today", title: "Lịch hôm nay", timestamp: "2026-05-26T08:15:00+07:00", preview: "Recovery cao..." },
     { id: "y", title: "Phân tích HRV tuần", timestamp: "2026-05-25T21:30:00+07:00", preview: "7 ngày qua..." },
