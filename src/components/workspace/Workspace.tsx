@@ -4,6 +4,8 @@ import { LeftSidebar } from "./LeftSidebar";
 import { ChatPane } from "@/components/chat/ChatPane";
 import { RightSidebar } from "@/components/dashboard/RightSidebar";
 import { ChatStoreProvider } from "@/lib/chat-store";
+import { MemoryStoreProvider } from "@/lib/memory-store";
+
 import { cn } from "@/lib/utils";
 
 function useViewport() {
