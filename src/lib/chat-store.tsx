@@ -54,16 +54,23 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
   const current = chats.find((c) => c.id === currentId) ?? chats[0];
 
   const newChat = useCallback(() => {
-    const id = makeId();
-    const fresh: Chat = {
-      id,
-      title: "Cuộc trò chuyện mới",
-      timestamp: new Date().toISOString(),
-      preview: "",
-      messages: [],
-    };
-    setChats((cs) => [fresh, ...cs]);
-    setCurrentId(id);
+    setChats((cs) => {
+      // If there's already an empty chat, just switch to it instead of stacking duplicates.
+      const empty = cs.find((c) => c.messages.length === 0);
+      if (empty) {
+        setCurrentId(empty.id);
+        return cs;
+      }
+      const fresh: Chat = {
+        id: makeId(),
+        title: "Cuộc trò chuyện mới",
+        timestamp: new Date().toISOString(),
+        preview: "",
+        messages: [],
+      };
+      setCurrentId(fresh.id);
+      return [fresh, ...cs];
+    });
     setStreamingIndex(null);
   }, []);
 
