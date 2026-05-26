@@ -179,7 +179,7 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
           >
             <Plus className="h-3.5 w-3.5" />
             Cuộc trò chuyện mới
-            <span className="ml-auto font-mono text-[10px] text-tertiary">⌘N</span>
+            <span className="ml-auto font-mono text-[10px] text-tertiary">⌘E</span>
           </button>
         </div>
 
@@ -439,13 +439,12 @@ function ChatRow({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
+                type="button"
                 aria-label="Tuỳ chọn"
-                className={cn(
-                  "mr-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition hover:bg-card-hover hover:text-foreground",
-                  active ? "opacity-100" : "group-hover:opacity-100",
-                )}
+                onClick={(e) => e.stopPropagation()}
+                className="mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-md text-tertiary transition hover:bg-card-hover hover:text-foreground"
               >
-                <MoreHorizontal className="h-3.5 w-3.5" />
+                <MoreHorizontal className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">

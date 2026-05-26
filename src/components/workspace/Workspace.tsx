@@ -38,7 +38,7 @@ function WorkspaceInner() {
   const [leftDesktopHidden, setLeftDesktopHidden] = useState(false);
   const { newChat } = useChatStore();
 
-  // ⌘\ toggle sidebar, ⌘N new chat
+  // ⌘\ toggle sidebar, ⌘E new chat (⌘N is reserved by browser)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -48,8 +48,7 @@ function WorkspaceInner() {
         if (isMobile) setLeftMobileOpen((v) => !v);
         else setLeftDesktopHidden((v) => !v);
       }
-      if (e.key.toLowerCase() === "n" && !e.shiftKey) {
-        // Avoid hijacking browser new-window with shift
+      if (e.key.toLowerCase() === "e" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         newChat();
       }
