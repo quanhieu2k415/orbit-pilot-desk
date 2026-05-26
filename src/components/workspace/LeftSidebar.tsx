@@ -27,7 +27,7 @@ function useNowAfterMount() {
 }
 
 export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
-  const { chats: rawChats, currentId, newChat, switchChat } = useChatStore();
+  const { chats: rawChats, currentId, newChat, switchChat, deleteChat } = useChatStore();
   const { memories, remove } = useMemoryStore();
   const now = useNowAfterMount();
   const [memOpen, setMemOpen] = useState(true);
