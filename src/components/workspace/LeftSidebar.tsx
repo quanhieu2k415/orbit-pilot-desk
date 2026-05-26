@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Settings, Brain, LogOut, MessageSquare, X } from "lucide-react";
+import { Plus, Settings, Brain, LogOut, MessageSquare, X, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/lib/chat-store";
 import { useMemoryStore } from "@/lib/memory-store";
@@ -27,7 +27,7 @@ function useNowAfterMount() {
 }
 
 export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
-  const { chats: rawChats, currentId, newChat, switchChat } = useChatStore();
+  const { chats: rawChats, currentId, newChat, switchChat, deleteChat } = useChatStore();
   const { memories, remove } = useMemoryStore();
   const now = useNowAfterMount();
   const [memOpen, setMemOpen] = useState(true);
@@ -107,19 +107,19 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
           {chats.map((c) => {
             const active = c.id === currentId;
             return (
-              <li key={c.id}>
+              <li key={c.id} className="group relative flex h-9 items-center rounded-md text-[13px] transition">
+                {active && (
+                  <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-violet" />
+                )}
                 <button
                   onClick={() => switchChat(c.id)}
                   className={cn(
-                    "group relative flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition",
+                    "flex flex-1 items-center gap-2 rounded-md px-2 text-left transition",
                     active
                       ? "bg-card text-foreground"
                       : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
                   )}
                 >
-                  {active && (
-                    <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-violet" />
-                  )}
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ background: active ? "var(--violet)" : "var(--tertiary)" }}
@@ -130,6 +130,19 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
                       {relativeTime(c.timestamp, now)}
                     </span>
                   )}
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteChat(c.id);
+                  }}
+                  aria-label="Xoá cuộc trò chuyện"
+                  className={cn(
+                    "mr-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition hover:bg-card-hover hover:text-foreground",
+                    active ? "opacity-100" : "group-hover:opacity-100",
+                  )}
+                >
+                  <Trash2 className="h-3 w-3" />
                 </button>
               </li>
             );

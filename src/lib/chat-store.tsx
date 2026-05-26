@@ -19,6 +19,7 @@ interface ChatStoreValue {
   isStreaming: boolean;
   newChat: () => void;
   switchChat: (id: string) => void;
+  deleteChat: (id: string) => void;
   sendMessage: (text: string) => Promise<void>;
 }
 
@@ -72,6 +73,35 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
     setStreamingIndex(null);
     setIsStreaming(false);
   }, []);
+
+  const deleteChat = useCallback(
+    (id: string) => {
+      abortRef.current?.abort();
+      setChats((cs) => {
+        const next = cs.filter((c) => c.id !== id);
+        if (id === currentId) {
+          const fallback = next[0]?.id ?? "";
+          if (!fallback) {
+            // Create a new empty chat if nothing left
+            const fresh: Chat = {
+              id: makeId(),
+              title: "Cuộc trò chuyện mới",
+              timestamp: new Date().toISOString(),
+              preview: "",
+              messages: [],
+            };
+            setCurrentId(fresh.id);
+            return [fresh];
+          }
+          setCurrentId(fallback);
+        }
+        return next;
+      });
+      setStreamingIndex(null);
+      setIsStreaming(false);
+    },
+    [currentId],
+  );
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -201,8 +231,8 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<ChatStoreValue>(
-    () => ({ chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage }),
-    [chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, sendMessage],
+    () => ({ chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, deleteChat, sendMessage }),
+    [chats, currentId, current, streamingIndex, isStreaming, newChat, switchChat, deleteChat, sendMessage],
   );
 
   return <ChatStoreCtx.Provider value={value}>{children}</ChatStoreCtx.Provider>;
