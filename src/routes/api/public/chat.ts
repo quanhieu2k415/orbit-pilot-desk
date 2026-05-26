@@ -6,7 +6,7 @@ interface ChatBody {
   messages: { role: "user" | "assistant"; content: string }[];
 }
 
-export const Route = createFileRoute("/api/chat")({
+export const Route = createFileRoute("/api/public/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {

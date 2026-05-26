@@ -102,7 +102,7 @@ export function ChatStoreProvider({ children }: { children: ReactNode }) {
         const targetChat = chats.find((c) => c.id === targetId);
         const history = (targetChat?.messages ?? []).concat(userMsg);
 
-        const res = await fetch("/api/chat", {
+        const res = await fetch("/api/public/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: history }),
