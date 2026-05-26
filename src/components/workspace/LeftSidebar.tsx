@@ -107,7 +107,10 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
           {chats.map((c) => {
             const active = c.id === currentId;
             return (
-              <li key={c.id} className="group flex h-9 items-center rounded-md text-[13px] transition">
+              <li key={c.id} className="group relative flex h-9 items-center rounded-md text-[13px] transition">
+                {active && (
+                  <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-violet" />
+                )}
                 <button
                   onClick={() => switchChat(c.id)}
                   className={cn(
@@ -117,9 +120,6 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
                       : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
                   )}
                 >
-                  {active && (
-                    <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-violet" />
-                  )}
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ background: active ? "var(--violet)" : "var(--tertiary)" }}
