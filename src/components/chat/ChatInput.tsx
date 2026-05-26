@@ -1,12 +1,12 @@
 import { useState, KeyboardEvent } from "react";
 import { ArrowUp, Paperclip } from "lucide-react";
 
-export function ChatInput({ onSend }: { onSend: (text: string) => void }) {
+export function ChatInput({ onSend, disabled = false }: { onSend: (text: string) => void; disabled?: boolean }) {
   const [value, setValue] = useState("");
 
   function submit() {
     const t = value.trim();
-    if (!t) return;
+    if (!t || disabled) return;
     onSend(t);
     setValue("");
   }
@@ -43,14 +43,15 @@ export function ChatInput({ onSend }: { onSend: (text: string) => void }) {
             }}
             onKeyDown={onKey}
             rows={1}
-            placeholder="Hỏi gì đó..."
-            className="max-h-36 min-h-[24px] flex-1 resize-none bg-transparent py-1 text-[14px] text-foreground placeholder:text-tertiary focus:outline-none"
+            placeholder={disabled ? "Đang trả lời..." : "Hỏi gì đó..."}
+            disabled={disabled}
+            className="max-h-36 min-h-[24px] flex-1 resize-none bg-transparent py-1 text-[14px] text-foreground placeholder:text-tertiary focus:outline-none disabled:opacity-60"
           />
 
           <button
             type="button"
             onClick={submit}
-            disabled={!value.trim()}
+            disabled={!value.trim() || disabled}
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-violet px-2.5 text-[12px] font-medium text-background transition disabled:opacity-40"
             aria-label="Gửi"
           >
