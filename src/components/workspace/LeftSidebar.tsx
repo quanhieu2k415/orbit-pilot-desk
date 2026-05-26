@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Settings, Brain, LogOut, MessageSquare, X } from "lucide-react";
+import { Plus, Settings, Brain, LogOut, MessageSquare, X, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/lib/chat-store";
 import { useMemoryStore } from "@/lib/memory-store";
