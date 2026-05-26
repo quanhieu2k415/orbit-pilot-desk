@@ -59,6 +59,8 @@ export function Workspace() {
           )}
         </div>
       </div>
-    </ChatStoreProvider>
+      </ChatStoreProvider>
+    </MemoryStoreProvider>
+
   );
 }
