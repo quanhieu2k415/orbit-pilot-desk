@@ -25,7 +25,9 @@ export function Workspace() {
   const [rightOpen, setRightOpen] = useState(false);
 
   return (
-    <ChatStoreProvider>
+    <MemoryStoreProvider>
+      <ChatStoreProvider>
+
       <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
         <Topbar onToggleRight={rightFloating ? () => setRightOpen((v) => !v) : undefined} />
 
