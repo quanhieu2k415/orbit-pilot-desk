@@ -1,23 +1,41 @@
 import { mock } from "@/lib/mock";
 
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+// Parse YYYY-MM-DD without timezone games so SSR and client agree.
+function parseISODate(s: string): { y: number; m: number; d: number } {
+  const [y, m, d] = s.split("-").map(Number);
+  return { y, m, d };
+}
+
+// Zeller-free: use UTC Date which is deterministic across runtimes.
+function weekdayIndex(y: number, m: number, d: number): number {
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+function shiftDate(y: number, m: number, d: number, deltaDays: number) {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+}
 
 export function StreakStrip() {
   const filled = mock.streak_days;
   const total = mock.streak_total;
 
-  // Build last 7 days ending today. JS getDay(): 0=Sun..6=Sat → map to Mon-first index.
-  const today = new Date(mock.date + "T00:00:00+07:00");
-  const days = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date(today);
-    d.setDate(today.getDate() - (6 - i));
-    const jsDay = d.getDay();
-    const idx = (jsDay + 6) % 7; // 0=Mon..6=Sun
-    return { date: d, label: WEEKDAYS[idx], dateNum: d.getDate(), isToday: i === 6 };
-  });
+  const today = parseISODate(mock.date);
 
-  // Last 7 days are all "hit" because current streak (12) >= 7.
-  const last7Hit = days.map((_, i) => filled >= 7 - i);
+  // 7 columns: today on the LEFT, then yesterday, then 2 days ago, ...
+  const days = Array.from({ length: 7 }).map((_, i) => {
+    const { y, m, d } = shiftDate(today.y, today.m, today.d, -i);
+    return {
+      label: WEEKDAYS[weekdayIndex(y, m, d)],
+      dateNum: d,
+      isToday: i === 0,
+      // hit if within current streak window
+      hit: i < filled,
+    };
+  });
 
   return (
     <div className="bp-fade-up flex flex-col gap-3 rounded-[14px] border border-border bg-card p-4">
@@ -37,34 +55,32 @@ export function StreakStrip() {
       </div>
 
       <div className="flex items-end justify-between gap-1.5">
-        {days.map((d, i) => {
-          const hit = last7Hit[i];
-          return (
-            <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-              <div
-                className={[
-                  "grid h-7 w-full place-items-center rounded-md border text-[10px] font-mono tabular-nums transition",
-                  hit
-                    ? "border-transparent text-background"
-                    : "border-border bg-transparent text-tertiary",
-                  d.isToday && !hit ? "border-border-strong text-foreground" : "",
-                ].join(" ")}
-                style={hit ? { background: "var(--emerald)" } : undefined}
-                title={d.date.toLocaleDateString("vi-VN")}
-              >
-                {hit ? "✓" : d.dateNum}
-              </div>
-              <span
-                className={[
-                  "text-[9px] uppercase tracking-wider",
-                  d.isToday ? "text-foreground" : "text-tertiary",
-                ].join(" ")}
-              >
-                {d.label}
-              </span>
+        {days.map((d, i) => (
+          <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
+            <div
+              className={[
+                "grid h-7 w-full place-items-center rounded-md border text-[10px] font-mono tabular-nums transition",
+                d.hit
+                  ? "border-transparent text-background"
+                  : "border-border bg-transparent text-tertiary",
+                d.isToday
+                  ? "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card"
+                  : "",
+              ].join(" ")}
+              style={d.hit ? { background: "var(--emerald)" } : undefined}
+            >
+              {d.hit ? "✓" : d.dateNum}
             </div>
-          );
-        })}
+            <span
+              className={[
+                "text-[9px] uppercase tracking-wider",
+                d.isToday ? "text-foreground" : "text-tertiary",
+              ].join(" ")}
+            >
+              {d.isToday ? "Hôm nay" : d.label}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );
