@@ -1,11 +1,12 @@
-import { Plus, Settings, Brain, LogOut, MessageSquare } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Settings, Brain, LogOut, MessageSquare, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/lib/chat-store";
+import { useMemoryStore } from "@/lib/memory-store";
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, nowMs: number): string {
   const d = new Date(iso);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
+  const diffMs = nowMs - d.getTime();
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return "now";
   if (mins < 60) return `${mins}m`;
@@ -15,8 +16,21 @@ function relativeTime(iso: string): string {
   return `${days}d`;
 }
 
+function useNowAfterMount() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
 export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
   const { chats, currentId, newChat, switchChat } = useChatStore();
+  const { memories, remove } = useMemoryStore();
+  const now = useNowAfterMount();
+  const [memOpen, setMemOpen] = useState(true);
 
   if (collapsed) {
     return (
@@ -43,6 +57,17 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
           </button>
         ))}
         <div className="mt-auto flex flex-col gap-1">
+          <button
+            title={`Memory (${memories.length})`}
+            className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
+          >
+            <Brain className="h-4 w-4" />
+            {memories.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-violet px-1 text-[9px] font-medium text-background">
+                {memories.length}
+              </span>
+            )}
+          </button>
           <button className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground">
             <Settings className="h-4 w-4" />
           </button>
@@ -95,20 +120,59 @@ export function LeftSidebar({ collapsed = false }: { collapsed?: boolean }) {
                     style={{ background: active ? "var(--violet)" : "var(--tertiary)" }}
                   />
                   <span className="flex-1 truncate">{c.title}</span>
-                  <span className="hidden font-mono text-[10px] text-tertiary group-hover:inline">
-                    {relativeTime(c.timestamp)}
-                  </span>
+                  {now !== null && (
+                    <span className="hidden font-mono text-[10px] text-tertiary group-hover:inline">
+                      {relativeTime(c.timestamp, now)}
+                    </span>
+                  )}
                 </button>
               </li>
             );
           })}
         </ul>
+
+        <div className="mt-6">
+          <button
+            onClick={() => setMemOpen((v) => !v)}
+            className="flex w-full items-center justify-between px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary hover:text-muted-foreground"
+          >
+            <span className="flex items-center gap-1.5">
+              <Brain className="h-3 w-3" />
+              Memory
+            </span>
+            <span className="font-mono normal-case tracking-normal">{memories.length}</span>
+          </button>
+          {memOpen && (
+            <ul className="mt-1.5 flex flex-col gap-0.5">
+              {memories.length === 0 && (
+                <li className="px-2 py-2 text-[11px] leading-relaxed text-tertiary">
+                  Trợ lý sẽ tự ghi nhớ điều quan trọng khi bạn chat.
+                </li>
+              )}
+              {memories.map((m) => (
+                <li
+                  key={m.id}
+                  className="group flex items-start gap-1.5 rounded-md px-2 py-1.5 text-[12px] leading-snug text-muted-foreground hover:bg-card/60"
+                >
+                  <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-violet/70" />
+                  <span className="flex-1">{m.text}</span>
+                  <button
+                    onClick={() => remove(m.id)}
+                    aria-label="Xoá memory"
+                    className="opacity-0 transition group-hover:opacity-100 hover:text-foreground"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       <div className="border-t border-border px-3 py-2">
         {[
           { icon: Settings, label: "Settings" },
-          { icon: Brain, label: "Memory" },
           { icon: LogOut, label: "Logout" },
         ].map((it) => (
           <button
