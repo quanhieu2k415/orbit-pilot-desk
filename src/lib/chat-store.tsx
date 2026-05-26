@@ -39,6 +39,8 @@ const seedChats: Chat[] = mock.chat_history.map((h: ChatHistoryItem) => ({
 }));
 
 export function ChatStoreProvider({ children }: { children: ReactNode }) {
+  const { memories, addMany } = useMemoryStore();
+
   const [chats, setChats] = useState<Chat[]>(seedChats);
   const [currentId, setCurrentId] = useState<string>(mock.current_chat_id);
   const [streamingIndex, setStreamingIndex] = useState<number | null>(null);
