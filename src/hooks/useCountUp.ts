@@ -26,4 +26,3 @@ export function useCountUp(target: number, duration = 500): number {
 
   return value;
 }
-

@@ -6,7 +6,7 @@ import { useWeather } from "@/hooks/useWeather";
 import { useTts } from "@/lib/tts-context";
 import { cn } from "@/lib/utils";
 
-const UNIT_KEY = "bevel.weather.unit.v1";
+const UNIT_KEY = "buddy.weather.unit.v1";
 
 export function Topbar({
   onToggleRight,
@@ -72,7 +72,7 @@ export function Topbar({
           <button
             onClick={onToggleLeft}
             aria-label="Mở sidebar"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground md:h-9 md:w-9"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -80,7 +80,7 @@ export function Topbar({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex h-9 w-full max-w-[360px] items-center gap-2 rounded-full border border-border bg-card px-4 text-left text-sm text-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-violet/40 hover:border-border-strong hover:bg-card-hover"
+          className="group flex h-11 w-full max-w-[360px] items-center gap-2 rounded-full border border-border bg-card px-4 text-left text-sm text-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-violet/40 hover:border-border-strong hover:bg-card-hover md:h-9"
         >
           <Search className="h-3.5 w-3.5 text-tertiary" />
           <span className="font-mono text-[11px] text-tertiary">⌘K</span>
@@ -114,12 +114,16 @@ export function Topbar({
                   : "Tự đọc trả lời: TẮT — bấm để bật"
               }
               className={cn(
-                "grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card transition hover:bg-card-hover",
+                "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card transition hover:bg-card-hover md:h-8 md:w-8",
                 tts.enabled ? "text-violet" : "text-muted-foreground",
                 tts.isSpeaking && "ring-2 ring-violet/40",
               )}
             >
-              {tts.enabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              {tts.enabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
             </button>
             {tts.voices.length > 1 && (
               <>
@@ -152,7 +156,7 @@ export function Topbar({
         <button
           type="button"
           onClick={toggleUnit}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground transition hover:bg-card-hover hover:text-foreground"
+          className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] text-muted-foreground transition hover:bg-card-hover hover:text-foreground md:h-8"
           title={
             weather.updatedAt
               ? `${weather.label} · Thái Nguyên · cập nhật ${new Date(weather.updatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · Click để đổi °C/°F`
@@ -166,7 +170,7 @@ export function Topbar({
           <button
             type="button"
             onClick={onToggleRight}
-            className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-foreground xl:hidden"
+            className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] text-foreground md:h-8 xl:hidden"
           >
             <span className="h-2 w-2 rounded-full bg-emerald" />
             <span className="font-mono tabular-nums">{data.recovery_score}</span>

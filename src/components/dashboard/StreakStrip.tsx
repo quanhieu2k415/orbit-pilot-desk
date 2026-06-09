@@ -1,4 +1,4 @@
-import { mock } from "@/lib/mock";
+import { useLiveData } from "@/lib/live";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -20,20 +20,26 @@ function shiftDate(y: number, m: number, d: number, deltaDays: number) {
 }
 
 export function StreakStrip() {
-  const filled = mock.streak_days;
-  const total = mock.streak_total;
+  const d = useLiveData();
+  const filled = d.streak_days;
+  const total = d.streak_total;
+  const last7 = d.streak_last7;
 
-  const today = parseISODate(mock.date);
+  const today = parseISODate(d.date);
 
-  // 7 columns: today = day 1 on the LEFT, then tomorrow, day after, ...
+  // 7 columns: oldest on the LEFT, today on the RIGHT. last7 is oldest→newest
+  // from the backend; if it isn't populated yet, fall back to painting the
+  // last `filled` days (so a fresh client still shows the streak count).
   const days = Array.from({ length: 7 }).map((_, i) => {
-    const { y, m, d } = shiftDate(today.y, today.m, today.d, i);
+    const offset = i - 6; // -6, -5, ..., 0
+    const { y, m, d } = shiftDate(today.y, today.m, today.d, offset);
+    const isToday = i === 6;
+    const hit = last7.length === 7 ? last7[i] : 7 - i <= filled; // fallback: paint the rightmost `filled` cells
     return {
       label: WEEKDAYS[weekdayIndex(y, m, d)],
       dateNum: d,
-      isToday: i === 0,
-      // hit if within current streak window (today counts as day 1)
-      hit: i < filled,
+      isToday,
+      hit,
     };
   });
 
@@ -63,9 +69,7 @@ export function StreakStrip() {
                 d.hit
                   ? "border-transparent text-background"
                   : "border-border bg-transparent text-tertiary",
-                d.isToday
-                  ? "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card"
-                  : "",
+                d.isToday ? "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card" : "",
               ].join(" ")}
               style={d.hit ? { background: "var(--emerald)" } : undefined}
             >

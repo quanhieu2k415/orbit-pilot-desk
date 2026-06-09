@@ -7,6 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { RealtimeSync } from "@/lib/realtime-sync";
 
 import appCss from "../styles.css?url";
 
@@ -72,11 +73,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Bevel-Pilot — Personal AI Workspace" },
-      { name: "description", content: "Chat with your AI assistant while your health metrics and today's schedule stay in view." },
-      { name: "author", content: "Bevel-Pilot" },
-      { property: "og:title", content: "Bevel-Pilot — Personal AI Workspace" },
-      { property: "og:description", content: "Chat with your AI assistant while your health metrics and today's schedule stay in view." },
+      { title: "Buddy Pilot — Personal AI Workspace" },
+      {
+        name: "description",
+        content:
+          "Chat with your AI assistant while your health metrics and today's schedule stay in view.",
+      },
+      { name: "author", content: "Buddy Pilot" },
+      { property: "og:title", content: "Buddy Pilot — Personal AI Workspace" },
+      {
+        property: "og:description",
+        content:
+          "Chat with your AI assistant while your health metrics and today's schedule stay in view.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -113,13 +122,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
+      <RealtimeSync />
       <Outlet />
     </QueryClientProvider>
   );

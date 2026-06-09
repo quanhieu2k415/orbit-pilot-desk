@@ -3,7 +3,21 @@ import { ArrowDown } from "lucide-react";
 import { Message } from "./Message";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { useChatStore } from "@/lib/chat-store";
+import { useLiveData } from "@/lib/live";
 import { mock } from "@/lib/mock";
+import { useTts } from "@/lib/tts-context";
+
+/** Strip markdown / code blocks so TTS reads natural prose, not syntax. */
+function stripMarkdownForTts(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*_~>#]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export function ChatPane() {
   const { current, streamingIndex, isStreaming, sendMessage, stop, regenerate } = useChatStore();
@@ -11,6 +25,38 @@ export function ChatPane() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<ChatInputHandle>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const tts = useTts();
+  const wasStreamingRef = useRef(false);
+  const lastSpokenIdxRef = useRef<{ chatId: string; idx: number } | null>(null);
+
+  // Auto-read the assistant's reply when streaming finishes (only if enabled).
+  useEffect(() => {
+    const justFinished = wasStreamingRef.current && !isStreaming;
+    wasStreamingRef.current = isStreaming;
+    if (!justFinished || !tts.enabled) return;
+    let lastIdx = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "assistant") {
+        lastIdx = i;
+        break;
+      }
+    }
+    if (lastIdx === -1) return;
+    const already = lastSpokenIdxRef.current;
+    if (already && already.chatId === current.id && already.idx === lastIdx) return;
+    const text = stripMarkdownForTts(messages[lastIdx].content);
+    if (!text) return;
+    lastSpokenIdxRef.current = { chatId: current.id, idx: lastIdx };
+    tts.speak(text);
+  }, [isStreaming, messages, tts, current.id]);
+
+  // Stop any speech when switching chats.
+  useEffect(() => {
+    tts.cancel();
+    lastSpokenIdxRef.current = null;
+    // tts.cancel is stable; depending only on current.id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current.id]);
 
   // Auto-scroll only when user is already near bottom
   useEffect(() => {
@@ -102,12 +148,13 @@ export function ChatPane() {
 }
 
 function WelcomeState({ onPick }: { onPick: (s: string) => void }) {
+  const data = useLiveData();
   // Dynamic suggestions based on recovery state
   const dynamic = (() => {
     const base = [...mock.suggestions];
-    if (mock.recovery_state === "optimal") {
+    if (data.recovery_state === "optimal") {
       base.unshift("Tận dụng recovery cao hôm nay thế nào?");
-    } else if (mock.recovery_state === "strain") {
+    } else if (data.recovery_state === "strain") {
       base.unshift("Tôi nên nghỉ ngơi ra sao hôm nay?");
     } else {
       base.unshift("Có nên train nặng hôm nay không?");
@@ -117,10 +164,16 @@ function WelcomeState({ onPick }: { onPick: (s: string) => void }) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <div className="text-[24px] font-normal text-foreground">Hôm nay tôi giúp gì được cho bạn?</div>
+      <div className="text-[24px] font-normal text-foreground">
+        Hôm nay tôi giúp gì được cho bạn?
+      </div>
       <div className="mt-2 text-[12px] text-tertiary">
-        Recovery <span className="font-mono text-foreground">{mock.recovery_score}</span> ·{" "}
-        {mock.recovery_state === "optimal" ? "tối ưu" : mock.recovery_state === "strain" ? "đang căng" : "thận trọng"}
+        Recovery <span className="font-mono text-foreground">{data.recovery_score}</span> ·{" "}
+        {data.recovery_state === "optimal"
+          ? "tối ưu"
+          : data.recovery_state === "strain"
+            ? "đang căng"
+            : "thận trọng"}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {dynamic.map((s) => (

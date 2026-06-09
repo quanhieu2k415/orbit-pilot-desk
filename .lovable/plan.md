@@ -1,4 +1,4 @@
-# Bevel-Pilot — Implementation Plan
+# Buddy Pilot — Implementation Plan
 
 A desktop-first 3-column AI workspace: command topbar, chat history sidebar (left), AI chat (center), health + schedule dashboard (right). Dark, monochrome, single accent per area. Mock data only — no backend wiring this round.
 
@@ -28,9 +28,9 @@ src/hooks/useStreamText.ts               # token-by-token mock streaming
 src/hooks/useReducedMotion.ts
 ```
 
-Update `src/styles.css` with the Bevel-Pilot dark token palette (override existing tokens in `:root` + force-dark; remove `.dark` variant usage by applying tokens at root) and register accent tokens (`--accent-emerald`, `--accent-amber`, `--accent-red`, `--accent-blue`, `--accent-violet`). Card/border/text tokens map to spec values via `oklch`.
+Update `src/styles.css` with the Buddy Pilot dark token palette (override existing tokens in `:root` + force-dark; remove `.dark` variant usage by applying tokens at root) and register accent tokens (`--accent-emerald`, `--accent-amber`, `--accent-red`, `--accent-blue`, `--accent-violet`). Card/border/text tokens map to spec values via `oklch`.
 
-Update `src/routes/__root.tsx` head: add Google Fonts preconnect + Inter/JetBrains Mono/Instrument Serif links; set `<html class="dark">` and update title/description to "Bevel-Pilot".
+Update `src/routes/__root.tsx` head: add Google Fonts preconnect + Inter/JetBrains Mono/Instrument Serif links; set `<html class="dark">` and update title/description to "Buddy Pilot".
 
 ## Layout shell
 

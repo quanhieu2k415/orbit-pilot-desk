@@ -5,13 +5,15 @@ import { ChatPane } from "@/components/chat/ChatPane";
 import { RightSidebar } from "@/components/dashboard/RightSidebar";
 import { ChatStoreProvider, useChatStore } from "@/lib/chat-store";
 import { MemoryStoreProvider } from "@/lib/memory-store";
+import { TtsProvider } from "@/lib/tts-context";
 
 import { cn } from "@/lib/utils";
 
 function useViewport() {
-  const [w, setW] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
+  const [w, setW] = useState<number>(1440);
   useEffect(() => {
     const fn = () => setW(window.innerWidth);
+    fn();
     window.addEventListener("resize", fn);
     return () => window.removeEventListener("resize", fn);
   }, []);
@@ -22,7 +24,9 @@ export function Workspace() {
   return (
     <MemoryStoreProvider>
       <ChatStoreProvider>
-        <WorkspaceInner />
+        <TtsProvider>
+          <WorkspaceInner />
+        </TtsProvider>
       </ChatStoreProvider>
     </MemoryStoreProvider>
   );
@@ -32,7 +36,10 @@ function WorkspaceInner() {
   const w = useViewport();
   const isMobile = w < 768;
   const leftCollapsed = w >= 768 && w < 1280;
-  const rightFloating = w < 1024;
+  // RightSidebar's inline width only resolves at the Tailwind `xl` breakpoint
+  // (xl:w-[360px] = 1280px). Below that it has no fixed width, so render it as a
+  // floating drawer instead — otherwise w-full eats the row and squishes the chat.
+  const rightFloating = w < 1280;
   const [rightOpen, setRightOpen] = useState(false);
   const [leftMobileOpen, setLeftMobileOpen] = useState(false);
   const [leftDesktopHidden, setLeftDesktopHidden] = useState(false);
@@ -58,10 +65,12 @@ function WorkspaceInner() {
   }, [isMobile, newChat]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
       <Topbar
         onToggleRight={rightFloating ? () => setRightOpen((v) => !v) : undefined}
-        onToggleLeft={isMobile ? () => setLeftMobileOpen((v) => !v) : () => setLeftDesktopHidden((v) => !v)}
+        onToggleLeft={
+          isMobile ? () => setLeftMobileOpen((v) => !v) : () => setLeftDesktopHidden((v) => !v)
+        }
       />
 
       <div className="flex flex-1 overflow-hidden">

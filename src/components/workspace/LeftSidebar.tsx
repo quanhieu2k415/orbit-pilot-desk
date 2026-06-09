@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/lib/chat-store";
+import { useConversations } from "@/lib/api";
 import { useMemoryStore } from "@/lib/memory-store";
+import { MemoryDialog } from "@/components/dashboard/MemoryDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,14 +49,22 @@ function relativeTime(iso: string, nowMs: number): string {
   return `${days}d`;
 }
 
-function useNowAfterMount() {
+// Isolated ticking clock: owns its own `now` state so only this leaf
+// re-renders each 60s tick, not the entire LeftSidebar. Interval clears on
+// unmount. Renders nothing until mounted to avoid SSR/hydration mismatch.
+function RelativeTime({ iso }: { iso: string }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  return now;
+  if (now === null) return null;
+  return (
+    <span className="hidden font-mono text-[10px] text-tertiary group-hover:inline">
+      {relativeTime(iso, now)}
+    </span>
+  );
 }
 
 interface Props {
@@ -63,10 +73,19 @@ interface Props {
 }
 
 export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
-  const { chats: rawChats, currentId, newChat, switchChat, deleteChat, renameChat, togglePin } = useChatStore();
+  const {
+    chats: rawChats,
+    currentId,
+    newChat,
+    switchChat,
+    deleteChat,
+    renameChat,
+    togglePin,
+  } = useChatStore();
+  const convList = useConversations();
   const { memories, remove } = useMemoryStore();
-  const now = useNowAfterMount();
   const [memOpen, setMemOpen] = useState(true);
+  const [memDialogOpen, setMemDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -82,7 +101,7 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
     const filtered = rawChats.filter(
       (c) => !q || c.title.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q),
     );
-    const sortByTime = (a: typeof filtered[number], b: typeof filtered[number]) =>
+    const sortByTime = (a: (typeof filtered)[number], b: (typeof filtered)[number]) =>
       new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     return {
       pinned: filtered.filter((c) => c.pinned).sort(sortByTime),
@@ -101,7 +120,9 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
 
   if (collapsed) {
     const collapsedList = [...rawChats].sort(
-      (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      (a, b) =>
+        Number(!!b.pinned) - Number(!!a.pinned) ||
+        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
     );
     return (
       <aside className="hidden h-full w-12 shrink-0 flex-col items-center gap-2 border-r border-border bg-panel py-3 md:flex">
@@ -129,7 +150,9 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
         ))}
         <div className="mt-auto flex flex-col gap-1">
           <button
-            title={`Memory (${memories.length})`}
+            onClick={() => setMemDialogOpen(true)}
+            title={`Dạy Co-pilot · ${memories.length} memory`}
+            aria-label="Dạy Co-pilot"
             className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
           >
             <Brain className="h-4 w-4" />
@@ -146,6 +169,7 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
             <LogOut className="h-4 w-4" />
           </button>
         </div>
+        <MemoryDialog open={memDialogOpen} onOpenChange={setMemDialogOpen} />
       </aside>
     );
   }
@@ -155,8 +179,12 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
       <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-panel">
         <div className="flex items-start justify-between px-4 pt-4 pb-3">
           <div>
-            <div className="text-[13px] font-semibold tracking-tight text-foreground">Bevel-Pilot</div>
-            <div className="mt-0.5 text-[10px] uppercase tracking-[0.08em] text-tertiary">v0.1 · workspace</div>
+            <div className="text-[13px] font-semibold tracking-tight text-foreground">
+              Buddy Pilot
+            </div>
+            <div className="mt-0.5 text-[10px] uppercase tracking-[0.08em] text-tertiary">
+              v0.1 · workspace
+            </div>
           </div>
           {onCloseMobile && (
             <button
@@ -169,7 +197,7 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
           )}
         </div>
 
-        <div className="px-3">
+        <div className="flex flex-col gap-1.5 px-3">
           <button
             onClick={() => {
               newChat();
@@ -180,6 +208,14 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
             <Plus className="h-3.5 w-3.5" />
             Cuộc trò chuyện mới
             <span className="ml-auto font-mono text-[10px] text-tertiary">⌘E</span>
+          </button>
+          <button
+            onClick={() => setMemDialogOpen(true)}
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-violet/40 bg-violet/10 px-3 text-[13px] text-foreground transition hover:bg-violet/20"
+          >
+            <Brain className="h-3.5 w-3.5 text-violet" />
+            Dạy Co-pilot
+            <span className="ml-auto font-mono text-[10px] text-tertiary">{memories.length}</span>
           </button>
         </div>
 
@@ -193,7 +229,11 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
               className="flex-1 bg-transparent text-[12px] text-foreground placeholder:text-tertiary focus:outline-none"
             />
             {query && (
-              <button onClick={() => setQuery("")} aria-label="Xoá tìm" className="text-tertiary hover:text-foreground">
+              <button
+                onClick={() => setQuery("")}
+                aria-label="Xoá tìm"
+                className="text-tertiary hover:text-foreground"
+              >
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -209,7 +249,6 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
                     key={c.id}
                     chat={c}
                     active={c.id === currentId}
-                    now={now}
                     renamingId={renamingId}
                     renameValue={renameValue}
                     renameRef={renameRef}
@@ -236,7 +275,13 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
             <ul className="mt-1.5 flex flex-col">
               {recent.length === 0 && (
                 <li className="px-2 py-2 text-[11px] text-tertiary">
-                  {query ? "Không có kết quả." : "Chưa có cuộc nào."}
+                  {convList.isLoading
+                    ? "Đang tải..."
+                    : convList.error
+                      ? "Backend chưa khởi động hoặc lỗi."
+                      : query
+                        ? "Không có kết quả."
+                        : "Chưa có cuộc nào."}
                 </li>
               )}
               {recent.map((c) => (
@@ -244,7 +289,6 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
                   key={c.id}
                   chat={c}
                   active={c.id === currentId}
-                  now={now}
                   renamingId={renamingId}
                   renameValue={renameValue}
                   renameRef={renameRef}
@@ -267,16 +311,26 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
           </Section>
 
           <div className="mt-6">
-            <button
-              onClick={() => setMemOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary hover:text-muted-foreground"
-            >
-              <span className="flex items-center gap-1.5">
+            <div className="flex w-full items-center justify-between px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary">
+              <button
+                onClick={() => setMemOpen((v) => !v)}
+                className="flex items-center gap-1.5 hover:text-muted-foreground"
+              >
                 <Brain className="h-3 w-3" />
                 Memory
-              </span>
-              <span className="font-mono normal-case tracking-normal">{memories.length}</span>
-            </button>
+                <span className="font-mono normal-case tracking-normal text-tertiary">
+                  {memories.length}
+                </span>
+              </button>
+              <button
+                onClick={() => setMemDialogOpen(true)}
+                aria-label="Dạy Co-pilot"
+                title="Dạy Co-pilot"
+                className="grid h-5 w-5 place-items-center rounded normal-case tracking-normal text-tertiary transition hover:bg-card hover:text-foreground"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
             {memOpen && (
               <ul className="mt-1.5 flex flex-col gap-0.5">
                 {memories.length === 0 && (
@@ -321,14 +375,14 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
         </div>
       </aside>
 
+      <MemoryDialog open={memDialogOpen} onOpenChange={setMemDialogOpen} />
+
       <AlertDialog open={!!confirmId} onOpenChange={(v) => !v && setConfirmId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Xoá cuộc trò chuyện?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmChat
-                ? `"${confirmChat.title}" sẽ bị xoá vĩnh viễn. Không thể hoàn tác.`
-                : ""}
+              {confirmChat ? `"${confirmChat.title}" sẽ bị xoá vĩnh viễn. Không thể hoàn tác.` : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -352,7 +406,9 @@ export function LeftSidebar({ collapsed = false, onCloseMobile }: Props) {
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-4">
-      <div className="px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary">{label}</div>
+      <div className="px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary">
+        {label}
+      </div>
       {children}
     </div>
   );
@@ -361,7 +417,6 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 interface ChatRowProps {
   chat: { id: string; title: string; timestamp: string; pinned?: boolean };
   active: boolean;
-  now: number | null;
   renamingId: string | null;
   renameValue: string;
   renameRef: React.RefObject<HTMLInputElement | null>;
@@ -377,7 +432,6 @@ interface ChatRowProps {
 function ChatRow({
   chat,
   active,
-  now,
   renamingId,
   renameValue,
   renameRef,
@@ -406,7 +460,11 @@ function ChatRow({
             onBlur={onCommitRename}
             className="flex-1 bg-transparent text-[13px] text-foreground focus:outline-none"
           />
-          <button onClick={onCommitRename} className="text-violet hover:text-foreground" aria-label="Xác nhận">
+          <button
+            onClick={onCommitRename}
+            className="text-violet hover:text-foreground"
+            aria-label="Xác nhận"
+          >
             <Check className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -430,11 +488,7 @@ function ChatRow({
               />
             )}
             <span className="flex-1 truncate">{chat.title}</span>
-            {now !== null && (
-              <span className="hidden font-mono text-[10px] text-tertiary group-hover:inline">
-                {relativeTime(chat.timestamp, now)}
-              </span>
-            )}
+            <RelativeTime iso={chat.timestamp} />
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -466,7 +520,10 @@ function ChatRow({
                 )}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onRequestDelete} className="text-destructive focus:text-destructive">
+              <DropdownMenuItem
+                onClick={onRequestDelete}
+                className="text-destructive focus:text-destructive"
+              >
                 <Trash2 className="mr-2 h-3.5 w-3.5" />
                 Xoá
               </DropdownMenuItem>

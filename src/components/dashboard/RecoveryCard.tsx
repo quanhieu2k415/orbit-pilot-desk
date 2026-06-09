@@ -1,14 +1,15 @@
 import { useCountUp } from "@/hooks/useCountUp";
-import { mock } from "@/lib/mock";
+import { useLiveData } from "@/lib/live";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 export function RecoveryCard() {
-  const score = mock.recovery_score;
+  const data = useLiveData();
+  const score = data.recovery_score;
   const display = useCountUp(score, 600);
   const stateColor =
-    mock.recovery_state === "optimal"
+    data.recovery_state === "optimal"
       ? "var(--emerald)"
-      : mock.recovery_state === "caution"
+      : data.recovery_state === "caution"
         ? "var(--amber)"
         : "var(--red)";
 
@@ -18,10 +19,18 @@ export function RecoveryCard() {
 
   return (
     <div
-      className="bp-fade-up flex items-center gap-4 rounded-[14px] border border-border bg-card p-5"
+      className="bp-fade-up relative flex items-center gap-4 rounded-[14px] border border-border bg-card p-5"
       role="group"
-      aria-label={`Recovery score ${score}, ${mock.recovery_state}`}
+      aria-label={`Recovery score ${score}, ${data.recovery_state}`}
     >
+      {data.health_no_data && (
+        <span
+          className="absolute right-3 top-3 rounded-full border border-amber/30 bg-amber/[0.12] px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] text-amber"
+          title="Chưa có dữ liệu sức khoẻ hôm nay — mở app Health Export trên iPhone để sync"
+        >
+          Chưa có dữ liệu hôm nay
+        </span>
+      )}
       <div className="relative h-20 w-20 shrink-0">
         <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90">
           <circle
@@ -46,8 +55,10 @@ export function RecoveryCard() {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono tabular-nums text-[28px] font-semibold leading-none text-foreground">
-            {Math.round(display)}
+          <span
+            className={`font-mono tabular-nums text-[28px] font-semibold leading-none ${data.health_no_data ? "text-tertiary" : "text-foreground"}`}
+          >
+            {data.health_no_data ? "—" : Math.round(display)}
           </span>
           <span className="mt-1 text-[9px] font-medium uppercase tracking-[0.1em] text-tertiary">
             Recovery
@@ -56,15 +67,24 @@ export function RecoveryCard() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-[12px]">
-        <StatRow label="HRV" value={`${mock.health.hrv_ms} ms`} delta={`+${mock.health.hrv_delta_pct}%`} up positive />
+        <StatRow
+          label="HRV"
+          value={data.health_no_data && !data.health.hrv_ms ? "—" : `${Math.round(data.health.hrv_ms)} ms`}
+          delta={data.health_no_data ? undefined : `${data.health.hrv_delta_pct >= 0 ? "+" : ""}${data.health.hrv_delta_pct}%`}
+          up={data.health.hrv_delta_pct >= 0}
+          positive={data.health.hrv_delta_pct >= 0}
+        />
         <StatRow
           label="RHR"
-          value={`${mock.health.rhr_bpm} bpm`}
-          delta={`${mock.health.rhr_delta_bpm}`}
-          up={false}
-          positive
+          value={data.health_no_data && !data.health.rhr_bpm ? "—" : `${Math.round(data.health.rhr_bpm)} bpm`}
+          delta={data.health_no_data ? undefined : `${data.health.rhr_delta_bpm}`}
+          up={data.health.rhr_delta_bpm > 0}
+          positive={data.health.rhr_delta_bpm <= 0}
         />
-        <StatRow label="Sleep" value={`${mock.health.sleep_hours} h`} />
+        <StatRow
+          label="Sleep"
+          value={data.health_no_data && !data.health.sleep_hours ? "—" : `${data.health.sleep_hours.toFixed(1)} h`}
+        />
       </div>
     </div>
   );
@@ -87,7 +107,9 @@ function StatRow({
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-baseline gap-1.5">
-        <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary">{label}</span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-tertiary">
+          {label}
+        </span>
         <span className="font-mono tabular-nums text-[13px] text-foreground">{value}</span>
       </div>
       {delta !== undefined && (

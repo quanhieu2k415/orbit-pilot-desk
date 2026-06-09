@@ -14,8 +14,8 @@ const CAL_COLOR: Record<string, string> = {
   "công việc": "#3B82F6",
   "thể thao": "#F59E0B",
   "cá nhân": "#A78BFA",
-  "Family": "#EF4444",
-  "primary": "#A78BFA",
+  Family: "#EF4444",
+  primary: "#A78BFA",
 };
 
 function blockStatus(start: string, end: string, now: Date): ScheduleStatus {
@@ -42,6 +42,15 @@ function mapSchedule(blocks: BackendScheduleBlock[], now: Date): ScheduleItem[] 
   }));
 }
 
+// Re-apply the time-dependent `status` to already-mapped schedule items.
+// Cheap enough to run every 30s tick without rebuilding the whole model.
+function restatusSchedule(items: ScheduleItem[], now: Date): ScheduleItem[] {
+  return items.map((item) => {
+    const status = blockStatus(item.start, item.end, now);
+    return status === item.status ? item : { ...item, status };
+  });
+}
+
 function deltaPct(today: number | null, prev: number | null): number {
   if (today == null || prev == null || prev === 0) return 0;
   return Math.round(((today - prev) / prev) * 100);
@@ -52,7 +61,13 @@ function deltaAbs(today: number | null, prev: number | null): number {
   return Math.round(today - prev);
 }
 
-function recoveryScore(hrv: number | null, rhr: number | null, sleep: number | null, hrvBase = 45, rhrBase = 60): number {
+function recoveryScore(
+  hrv: number | null,
+  rhr: number | null,
+  sleep: number | null,
+  hrvBase = 45,
+  rhrBase = 60,
+): number {
   if (hrv == null && rhr == null && sleep == null) return 0;
   let score = 0;
   let n = 0;
@@ -78,7 +93,9 @@ function recoveryState(score: number): "optimal" | "caution" | "strain" {
 }
 
 function fmtGreetingDate(d: Date): string {
-  const weekday = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][d.getDay()];
+  const weekday = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][
+    d.getDay()
+  ];
   return `${weekday} ${d.getDate()} tháng ${d.getMonth() + 1}`;
 }
 
@@ -88,7 +105,20 @@ function fmtTime(d: Date): string {
 
 function fmt7dayLabel(iso: string): string {
   const d = new Date(iso);
-  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
+  const month = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ][d.getMonth()];
   return `${month} ${d.getDate()}`;
 }
 
@@ -102,9 +132,16 @@ export function useLiveData() {
     const id = window.setInterval(() => setTick((n) => n + 1), 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const now = useMemo(() => new Date(), [tick, today.dataUpdatedAt]);
+  const now = useMemo(() => {
+    void tick;
+    return new Date();
+  }, [tick]);
 
-  return useMemo(() => {
+  // Heavy model: rebuilt ONLY when the underlying data (or error) changes, not
+  // on every 30s tick. Schedule statuses + greeting are recomputed cheaply in
+  // the time memo below, so the `now` used here is just a transient seed.
+  const model = useMemo(() => {
+    const now = new Date();
     if (!today.data || !last7.data) {
       // Empty shell instead of mock — avoids the cosmetic flash where mock
       // values (HRV 58, score 87, greeting "08:45 · Thứ Ba 26 tháng 5",
@@ -114,12 +151,17 @@ export function useLiveData() {
         _loading: true,
         _error: today.error || last7.error,
         date: now.toISOString().slice(0, 10),
+        health_data_date: now.toISOString().slice(0, 10),
+        health_no_data: false,
         greeting_time: fmtTime(now),
         greeting_date: fmtGreetingDate(now),
         recovery_score: 0,
         recovery_state: "caution" as const,
         schedule: [],
         schedule_footer: "",
+        streak_days: 0,
+        streak_total: 7,
+        streak_last7: [],
         health: {
           ...mock.health,
           sleep_hours: 0,
@@ -147,11 +189,23 @@ export function useLiveData() {
 
     const score = recoveryScore(hrv, rhr, sleep);
 
+    // Dashboard requests today-only data (no fallback to older days). When today
+    // has no real activity yet, flag it so the card shows a "no data" state
+    // rather than zeros that could be mistaken for real readings.
+    const healthNoData =
+      hrv == null &&
+      rhr == null &&
+      t.health.steps == null &&
+      t.health.exercise_min == null &&
+      t.health.active_energy_kj == null;
+
     return {
       ...mock,
       _loading: false,
       _error: null,
       date: t.date,
+      health_data_date: t.date,
+      health_no_data: healthNoData,
       greeting_time: fmtTime(now),
       greeting_date: fmtGreetingDate(now),
       recovery_score: score,
@@ -212,7 +266,24 @@ export function useLiveData() {
         t.schedule.length > 0
           ? `${t.schedule.length} blocks · ${t.study_today ?? "—"}`
           : "Calendar trống — gõ /morning để lập lịch",
+      streak_days: t.streak?.current_days ?? 0,
+      streak_total: t.streak?.window ?? 7,
+      streak_last7: t.streak?.last7_active ?? [],
       _insight: t.insight,
     };
-  }, [today.data, last7.data, today.error, last7.error, now]);
+  }, [today.data, last7.data, today.error, last7.error]);
+
+  // Time-derived overlay: recomputed on every 30s tick, but only touches the
+  // fields that actually depend on the wall clock (greeting + schedule status).
+  // The heavy `model` above is reused as-is, so health/transactions/etc. don't
+  // re-render just because the minute changed.
+  return useMemo(
+    () => ({
+      ...model,
+      greeting_time: fmtTime(now),
+      greeting_date: fmtGreetingDate(now),
+      schedule: restatusSchedule(model.schedule, now),
+    }),
+    [model, now],
+  );
 }
